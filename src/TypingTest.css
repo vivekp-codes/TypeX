@@ -77,6 +77,39 @@
 .tt-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-dim); letter-spacing: 0.12em; text-transform: uppercase; }
 
 .tt-header-right { display: flex; align-items: center; gap: 14px; }
+.tt-user-profile {
+  display: flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 4px 12px 4px 4px;
+  transition: border-color 0.2s ease;
+}
+.tt-user-profile:hover { border-color: var(--accent); }
+.tt-logout-btn {
+  width: 24px; height: 24px; border-radius: 6px;
+  border: none; background: transparent;
+  color: var(--text-dim); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: color 0.2s ease, background 0.2s ease;
+  margin-left: 2px;
+}
+.tt-logout-btn:hover { color: var(--error); background: var(--error-soft); }
+.tt-user-avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: linear-gradient(155deg, var(--accent), #c9791f);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 13px;
+  color: #17130a; cursor: default; flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(240,168,57,0.25);
+  transition: transform 0.15s ease;
+}
+.tt-user-avatar:hover { transform: scale(1.05); }
+.tt-user-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text);
+  letter-spacing: 0.06em;
+}
 .tt-theme-toggle {
   width: 36px; height: 36px; border-radius: 10px;
   background: var(--surface); border: 1px solid var(--border);

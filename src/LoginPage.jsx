@@ -1,22 +1,55 @@
 import { useState } from "react";
 import { Keyboard } from "lucide-react";
+import { supabase } from "./supabase";
 import "./LoginPage.css";
 
-function LoginPage({ onLogin }) {
-  const [username, setUsername] = useState("");
+function LoginPage({ onLogin, onSwitchToSignup }) {
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (!username.trim() || !password.trim()) {
+    if (!email.trim() || !password.trim()) {
       setError("Please fill in both fields");
       return;
     }
     setError("");
     setLoading(true);
-    setTimeout(() => onLogin(username.trim()), 3000);
+
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (signInError) {
+      const msg = signInError.message.toLowerCase();
+      if (msg.includes("invalid login credentials")) {
+        setError("The email or password you entered is incorrect.");
+      } else if (msg.includes("email not confirmed")) {
+        setError("Please verify your email before signing in.");
+      } else if (msg.includes("rate limit")) {
+        setError("Too many attempts. Please wait a moment and try again.");
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+      setLoading(false);
+      return;
+    }
+
+    let name = "";
+
+    if (data.user) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", data.user.id)
+        .single();
+      name = profile?.username || "User";
+    }
+
+    setTimeout(() => onLogin(name), 3000);
   }
 
   return (
@@ -31,14 +64,14 @@ function LoginPage({ onLogin }) {
 
         <form onSubmit={handleSubmit}>
           <div className="login-field">
-            <label className="login-label" htmlFor="username">Username</label>
+            <label className="login-label" htmlFor="email">Email</label>
             <input
-              id="username"
+              id="email"
               className="login-input"
-              type="text"
-              placeholder="Enter your username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               autoFocus
               disabled={loading}
             />
@@ -68,7 +101,7 @@ function LoginPage({ onLogin }) {
                 </span>
               </span>
             ) : (
-              "Sign in"
+              "Login"
             )}
           </button>
 
@@ -76,7 +109,8 @@ function LoginPage({ onLogin }) {
         </form>
 
         <div className="login-footer">
-          Guest? Just fill in any username to try it out
+          Don&apos;t have an account?{" "}
+          <button className="login-link-btn" onClick={onSwitchToSignup}>Sign up</button>
         </div>
       </div>
     </div>

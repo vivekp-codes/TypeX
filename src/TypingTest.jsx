@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock } from "lucide-react";
+import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut } from "lucide-react";
+import { supabase } from "./supabase";
 import "./TypingTest.css";
 
 const WORD_BANK = [
@@ -178,7 +179,7 @@ function useCountUp(target, durationMs = 700, trigger = true) {
   return val;
 }
 
-export default function TypingTest() {
+export default function TypingTest({ username = "", onLogout }) {
   const [mode, setMode] = useState("words");
   const [duration, setDuration] = useState(30);
   const [customOpen, setCustomOpen] = useState(false);
@@ -420,7 +421,20 @@ export default function TypingTest() {
             </div>
           </div>
           <div className="tt-header-right">
-            <div className="tt-eyebrow">precision typing lab</div>
+            {username && (
+              <div className="tt-user-profile">
+                <div className="tt-user-avatar">{username[0].toUpperCase()}</div>
+                <span className="tt-user-name">{username.toUpperCase()}</span>
+                <button
+                  className="tt-logout-btn"
+                  onClick={() => { supabase.auth.signOut(); onLogout?.(); }}
+                  title="Sign out"
+                  aria-label="Sign out"
+                >
+                  <LogOut size={14} />
+                </button>
+              </div>
+            )}
             <button
               className="tt-theme-toggle"
               onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}

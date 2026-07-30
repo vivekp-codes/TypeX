@@ -109,7 +109,14 @@
 }
 
 .login-field {
+  flex: 1;
+  min-width: 0;
   margin-bottom: 18px;
+}
+
+.login-row {
+  display: flex;
+  gap: 12px;
 }
 
 .login-label {
@@ -291,6 +298,31 @@
 
 .login-footer a:hover {
   text-decoration: underline;
+}
+
+.login-link-btn {
+  background: none;
+  border: none;
+  color: #f0a839;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: none;
+}
+
+.login-link-btn:hover {
+  text-decoration: underline;
+}
+
+.login-card-wide {
+  max-width: 480px;
+}
+
+@media (max-width: 640px) {
+  .login-row {
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 560px) {
