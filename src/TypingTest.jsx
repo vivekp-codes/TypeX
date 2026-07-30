@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut } from "lucide-react";
 import { supabase } from "./supabase";
+import { useAuth } from "./AuthContext";
 import "./TypingTest.css";
 
 const WORD_BANK = [
@@ -180,6 +181,7 @@ function useCountUp(target, durationMs = 700, trigger = true) {
 }
 
 export default function TypingTest({ username = "", onLogout }) {
+  const { user } = useAuth();
   const [mode, setMode] = useState("words");
   const [duration, setDuration] = useState(30);
   const [customOpen, setCustomOpen] = useState(false);
@@ -191,6 +193,37 @@ export default function TypingTest({ username = "", onLogout }) {
   const [challengeTaskIndex, setChallengeTaskIndex] = useState(0);
   const [challengeResults, setChallengeResults] = useState([]);
   const [challengePhase, setChallengePhase] = useState("select");
+  const [savedProgress, setSavedProgress] = useState(null);
+
+  useEffect(() => {
+    if (!user || challengePhase !== "tasks" || challengeLevel === null) return;
+    supabase
+      .from("challenge_progress")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("level", challengeLevel)
+      .then(({ data, error }) => {
+        if (error) console.error("CHALLENGE DEBUG: load error", error);
+        console.log("CHALLENGE DEBUG: loaded progress", data);
+        const progress = data ?? [];
+        setSavedProgress(progress);
+        const passedTasks = progress.filter(r => r.passed).map(r => r.task_index);
+        if (passedTasks.length > 0) {
+          const results = progress.map(r => ({
+            taskIndex: r.task_index,
+            wpm: r.wpm,
+            accuracy: r.accuracy,
+            score: Math.round(r.wpm * (r.accuracy / 100)),
+          }));
+          setChallengeResults(results);
+          const nextTask = passedTasks.length;
+          if (nextTask < LEVELS[challengeLevel].tasks.length) {
+            setChallengeTaskIndex(nextTask);
+          }
+        }
+      })
+      .catch((err) => { console.error("CHALLENGE DEBUG: load catch", err); setSavedProgress([]); });
+  }, [user, challengePhase, challengeLevel]);
 
   const [target, setTarget] = useState(() => buildText("words", 30));
   const [typed, setTyped] = useState("");
@@ -312,6 +345,7 @@ export default function TypingTest({ username = "", onLogout }) {
 
   useEffect(() => {
     if (status !== "done" || !isChallenge || challengePhase !== "playing") return;
+    console.log("CHALLENGE DEBUG: updating challengeResults for task", challengeTaskIndex, "wpm:", stats.netWpm, "acc:", stats.accuracy);
     setChallengeResults(prev => {
       const filtered = prev.filter(r => r.taskIndex !== challengeTaskIndex);
       return [...filtered, {
@@ -376,7 +410,23 @@ export default function TypingTest({ username = "", onLogout }) {
     const tasks = LEVELS[challengeLevel].tasks;
     const result = challengeResults.find(r => r.taskIndex === challengeTaskIndex);
     const passed = result && checkPass(result, tasks[challengeTaskIndex].pass);
+    console.log("CHALLENGE DEBUG: handleChallengeNext", { challengeResults, challengeTaskIndex, result, passed });
     if (!passed) return;
+    if (user) {
+      console.log("CHALLENGE DEBUG: saving progress", { level: challengeLevel, task: challengeTaskIndex, wpm: result.wpm, accuracy: result.accuracy });
+      supabase.from("challenge_progress").upsert({
+        user_id: user.id,
+        level: challengeLevel,
+        task_index: challengeTaskIndex,
+        wpm: result.wpm,
+        accuracy: result.accuracy,
+        score: Math.round(result.wpm * (result.accuracy / 100)),
+        passed: true,
+      }, { onConflict: "user_id,level,task_index" }).then(({ error }) => {
+        if (error) console.error("CHALLENGE DEBUG: save error", error);
+        else console.log("CHALLENGE DEBUG: save success");
+      }).catch(err => console.error("CHALLENGE DEBUG: save catch", err));
+    }
     if (challengeTaskIndex < tasks.length - 1) {
       startChallengeTask(challengeTaskIndex + 1);
     } else {
@@ -385,19 +435,34 @@ export default function TypingTest({ username = "", onLogout }) {
       setTyped("");
       setHistory([]);
     }
-  }, [challengeLevel, challengeTaskIndex, startChallengeTask, challengeResults]);
+  }, [challengeLevel, challengeTaskIndex, startChallengeTask, challengeResults, user]);
 
   const handleExitChallenge = useCallback(() => {
+    if (user && challengeResults.length > 0) {
+      const rows = challengeResults.map(r => ({
+        user_id: user.id,
+        level: challengeLevel,
+        task_index: r.taskIndex,
+        wpm: r.wpm,
+        accuracy: r.accuracy,
+        score: Math.round(r.wpm * (r.accuracy / 100)),
+        passed: true,
+      }));
+      supabase.from("challenge_progress").upsert(rows, { onConflict: "user_id,level,task_index" })
+        .then(({ error }) => { if (error) console.error("Failed to save progress:", error); })
+        .catch(err => console.error("Unexpected save error:", err));
+    }
     setAppMode("free");
     setChallengePhase("select");
     setChallengeLevel(null);
     setChallengeTaskIndex(0);
     setChallengeResults([]);
+    setSavedProgress(null);
     setStatus("idle");
     setTyped("");
     setHistory([]);
     clearInterval(intervalRef.current);
-  }, []);
+  }, [challengeResults, challengeLevel, user]);
 
   const setFreeMode = useCallback((newMode) => {
     setAppMode("free");
@@ -525,6 +590,7 @@ export default function TypingTest({ username = "", onLogout }) {
                 className="tt-challenge-level-card"
                 onClick={() => {
                   setChallengeLevel(li);
+                  setSavedProgress(null);
                   setChallengeResults([]);
                   setChallengeTaskIndex(0);
                   setChallengePhase("tasks");
@@ -605,6 +671,11 @@ export default function TypingTest({ username = "", onLogout }) {
             levelIndex={challengeLevel}
             results={challengeResults}
             onRestart={() => {
+              if (user) {
+                supabase.from("challenge_progress").delete().eq("user_id", user.id).eq("level", challengeLevel)
+                  .then(({ error }) => { if (error) console.error("Failed to clear progress:", error); });
+              }
+              setSavedProgress(null);
               setChallengeResults([]);
               setChallengeTaskIndex(0);
               setChallengePhase("tasks");
