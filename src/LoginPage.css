@@ -1,0 +1,300 @@
+@keyframes loginFadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes loginShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes btnLiquidFill {
+  0% { clip-path: inset(100% 0 0 0); background-position: 200% 0; }
+  50% { clip-path: inset(0 0 0 0); background-position: -200% 0; }
+  75% { clip-path: inset(0 0 0 0); background-position: -200% 0; }
+  100% { clip-path: inset(100% 0 0 0); background-position: 200% 0; }
+}
+
+@keyframes btnLiquidRipple {
+  0%, 100% { transform: translateY(0) scaleY(1); opacity: 0.3; }
+  30% { transform: translateY(-1px) scaleY(1.04); opacity: 0.6; }
+  60% { transform: translateY(0.5px) scaleY(0.96); opacity: 0.4; }
+}
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0e1014;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.login-card {
+  background: #15181e;
+  border: 1px solid #262b35;
+  border-radius: 20px;
+  padding: 48px 40px 40px;
+  width: 100%;
+  max-width: 400px;
+  animation: loginFadeIn 0.6s ease both;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-card::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(240,168,57,0.06) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.login-brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, #f0a839, #c9791f);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: #17130a;
+  box-shadow: 0 4px 14px rgba(240,168,57,0.28);
+}
+
+.login-brand-text {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  color: #e9e7e1;
+  letter-spacing: 0.2px;
+}
+
+.login-brand-text span {
+  color: #f0a839;
+}
+
+.login-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  color: #e9e7e1;
+  text-align: center;
+  margin-top: 24px;
+  margin-bottom: 4px;
+}
+
+.login-subtitle {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  color: #676c78;
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.login-field {
+  margin-bottom: 18px;
+}
+
+.login-label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: #9299a6;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+
+.login-input {
+  width: 100%;
+  padding: 12px 14px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: #e9e7e1;
+  background: #1b1f27;
+  border: 1px solid #262b35;
+  border-radius: 10px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.login-input:focus {
+  border-color: #f0a839;
+  box-shadow: 0 0 0 3px rgba(240,168,57,0.14);
+}
+
+.login-input::placeholder {
+  color: #676c78;
+}
+
+.login-btn {
+  width: 100%;
+  padding: 13px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  color: #17130a;
+  background: linear-gradient(155deg, #f0a839, #d48f1a);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+}
+
+.login-btn:hover {
+  transform: translateY(-1px);
+}
+
+.login-btn.loading {
+  background: #0e1014;
+}
+
+.login-btn:active {
+  transform: translateY(0);
+}
+
+.login-btn:disabled {
+  cursor: default;
+  opacity: 0.9;
+}
+
+.login-btn:disabled:hover {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.login-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 30%, rgba(255,255,255,0.15) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: loginShimmer 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.login-btn.loading::after {
+  opacity: 0;
+}
+
+.login-btn-loader {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.lbl-type {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f0a839;
+}
+
+.lbl-x-wrap {
+  position: relative;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lbl-x-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(233, 231, 225, 0.4);
+}
+
+.lbl-x-fill {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  background: linear-gradient(
+    90deg,
+    #9a6708 0%,
+    #b8730b 15%,
+    #d48f1a 30%,
+    #e8a230 42%,
+    #f5c060 48%,
+    #ffe8b0 50%,
+    #f5c060 52%,
+    #e8a230 58%,
+    #d48f1a 75%,
+    #b8730b 90%,
+    #9a6708 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  clip-path: inset(100% 0 0 0);
+  animation: btnLiquidFill 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.lbl-x-ripple {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  background: radial-gradient(ellipse 60% 8% at 50% 100%, rgba(255,255,255,0.2) 0%, transparent 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  clip-path: inset(100% 0 0 0);
+  animation: btnLiquidFill 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite,
+             btnLiquidRipple 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.login-error {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #fb7185;
+  text-align: center;
+  margin-top: 14px;
+  min-height: 18px;
+}
+
+.login-footer {
+  text-align: center;
+  margin-top: 20px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: #676c78;
+}
+
+.login-footer a {
+  color: #f0a839;
+  text-decoration: none;
+}
+
+.login-footer a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+  .login-card {
+    padding: 36px 24px 32px;
+  }
+}
