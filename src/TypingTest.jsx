@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut } from "lucide-react";
+import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut, History } from "lucide-react";
 import { supabase } from "./supabase";
 import { useAuth } from "./AuthContext";
 import "./TypingTest.css";
@@ -194,6 +194,17 @@ export default function TypingTest({ username = "", onLogout }) {
   const [challengeResults, setChallengeResults] = useState([]);
   const [challengePhase, setChallengePhase] = useState("select");
   const [savedProgress, setSavedProgress] = useState(null);
+  const [allLevelProgress, setAllLevelProgress] = useState([]);
+  const [confirmRetry, setConfirmRetry] = useState(false);
+
+  useEffect(() => {
+    if (!user || appMode !== "challenge" || challengePhase !== "select") return;
+    supabase.from("challenge_progress").select("*").eq("user_id", user.id)
+      .then(({ data, error }) => {
+        if (error) console.error("Failed to load level progress:", error);
+        else setAllLevelProgress(data ?? []);
+      });
+  }, [user, appMode, challengePhase]);
 
   useEffect(() => {
     if (!user || challengePhase !== "tasks" || challengeLevel === null) return;
@@ -203,26 +214,25 @@ export default function TypingTest({ username = "", onLogout }) {
       .eq("user_id", user.id)
       .eq("level", challengeLevel)
       .then(({ data, error }) => {
-        if (error) console.error("CHALLENGE DEBUG: load error", error);
-        console.log("CHALLENGE DEBUG: loaded progress", data);
+        if (error) console.error("Failed to load progress:", error);
         const progress = data ?? [];
         setSavedProgress(progress);
-        const passedTasks = progress.filter(r => r.passed).map(r => r.task_index);
-        if (passedTasks.length > 0) {
-          const results = progress.map(r => ({
-            taskIndex: r.task_index,
-            wpm: r.wpm,
-            accuracy: r.accuracy,
-            score: Math.round(r.wpm * (r.accuracy / 100)),
-          }));
-          setChallengeResults(results);
-          const nextTask = passedTasks.length;
-          if (nextTask < LEVELS[challengeLevel].tasks.length) {
-            setChallengeTaskIndex(nextTask);
-          }
+        setChallengeResults(progress.map(r => ({
+          taskIndex: r.task_index,
+          wpm: r.wpm,
+          accuracy: r.accuracy,
+          score: r.score ?? Math.round(r.wpm * (r.accuracy / 100)),
+        })));
+        const tasks = LEVELS[challengeLevel].tasks;
+        let nextTask = 0;
+        for (let i = 0; i < tasks.length; i++) {
+          const res = progress.find(r => r.task_index === i);
+          if (res && res.passed) nextTask = i + 1;
+          else break;
         }
+        if (nextTask < tasks.length) setChallengeTaskIndex(nextTask);
       })
-      .catch((err) => { console.error("CHALLENGE DEBUG: load catch", err); setSavedProgress([]); });
+      .catch((err) => { console.error("Failed to load progress:", err); setSavedProgress([]); });
   }, [user, challengePhase, challengeLevel]);
 
   const [target, setTarget] = useState(() => buildText("words", 30));
@@ -345,7 +355,8 @@ export default function TypingTest({ username = "", onLogout }) {
 
   useEffect(() => {
     if (status !== "done" || !isChallenge || challengePhase !== "playing") return;
-    console.log("CHALLENGE DEBUG: updating challengeResults for task", challengeTaskIndex, "wpm:", stats.netWpm, "acc:", stats.accuracy);
+    const task = LEVELS[challengeLevel]?.tasks?.[challengeTaskIndex];
+    const passed = checkPass(stats, task?.pass ?? {});
     setChallengeResults(prev => {
       const filtered = prev.filter(r => r.taskIndex !== challengeTaskIndex);
       return [...filtered, {
@@ -355,7 +366,20 @@ export default function TypingTest({ username = "", onLogout }) {
         score: calcTaskScore(stats.netWpm, stats.accuracy)
       }];
     });
-  }, [status, isChallenge, challengePhase, challengeTaskIndex, stats]);
+    if (user) {
+      supabase.from("challenge_progress").upsert({
+        user_id: user.id,
+        level: challengeLevel,
+        task_index: challengeTaskIndex,
+        wpm: stats.netWpm,
+        accuracy: stats.accuracy,
+        score: calcTaskScore(stats.netWpm, stats.accuracy),
+        passed,
+      }, { onConflict: "user_id,level,task_index" }).then(({ error }) => {
+        if (error) console.error("Failed to save challenge progress:", error);
+      }).catch(err => console.error("Unexpected save error:", err));
+    }
+  }, [status, isChallenge, challengePhase, challengeTaskIndex, stats, user, challengeLevel]);
 
   const handleRetryTask = useCallback(() => {
     setChallengeResults(prev => prev.filter(r => r.taskIndex !== challengeTaskIndex));
@@ -410,23 +434,7 @@ export default function TypingTest({ username = "", onLogout }) {
     const tasks = LEVELS[challengeLevel].tasks;
     const result = challengeResults.find(r => r.taskIndex === challengeTaskIndex);
     const passed = result && checkPass(result, tasks[challengeTaskIndex].pass);
-    console.log("CHALLENGE DEBUG: handleChallengeNext", { challengeResults, challengeTaskIndex, result, passed });
     if (!passed) return;
-    if (user) {
-      console.log("CHALLENGE DEBUG: saving progress", { level: challengeLevel, task: challengeTaskIndex, wpm: result.wpm, accuracy: result.accuracy });
-      supabase.from("challenge_progress").upsert({
-        user_id: user.id,
-        level: challengeLevel,
-        task_index: challengeTaskIndex,
-        wpm: result.wpm,
-        accuracy: result.accuracy,
-        score: Math.round(result.wpm * (result.accuracy / 100)),
-        passed: true,
-      }, { onConflict: "user_id,level,task_index" }).then(({ error }) => {
-        if (error) console.error("CHALLENGE DEBUG: save error", error);
-        else console.log("CHALLENGE DEBUG: save success");
-      }).catch(err => console.error("CHALLENGE DEBUG: save catch", err));
-    }
     if (challengeTaskIndex < tasks.length - 1) {
       startChallengeTask(challengeTaskIndex + 1);
     } else {
@@ -435,18 +443,19 @@ export default function TypingTest({ username = "", onLogout }) {
       setTyped("");
       setHistory([]);
     }
-  }, [challengeLevel, challengeTaskIndex, startChallengeTask, challengeResults, user]);
+  }, [challengeLevel, challengeTaskIndex, startChallengeTask, challengeResults]);
 
   const handleExitChallenge = useCallback(() => {
     if (user && challengeResults.length > 0) {
+      const tasks = LEVELS[challengeLevel].tasks;
       const rows = challengeResults.map(r => ({
         user_id: user.id,
         level: challengeLevel,
         task_index: r.taskIndex,
         wpm: r.wpm,
         accuracy: r.accuracy,
-        score: Math.round(r.wpm * (r.accuracy / 100)),
-        passed: true,
+        score: r.score ?? Math.round(r.wpm * (r.accuracy / 100)),
+        passed: checkPass(r, tasks[r.taskIndex]?.pass ?? {}),
       }));
       supabase.from("challenge_progress").upsert(rows, { onConflict: "user_id,level,task_index" })
         .then(({ error }) => { if (error) console.error("Failed to save progress:", error); })
@@ -463,6 +472,20 @@ export default function TypingTest({ username = "", onLogout }) {
     setHistory([]);
     clearInterval(intervalRef.current);
   }, [challengeResults, challengeLevel, user]);
+
+  const handleRetryLevel = useCallback(() => {
+    if (user) {
+      supabase.from("challenge_progress").delete().eq("user_id", user.id).eq("level", challengeLevel)
+        .then(({ error }) => { if (error) console.error("Failed to clear progress:", error); });
+    }
+    setSavedProgress(null);
+    setChallengeResults([]);
+    setChallengeTaskIndex(0);
+    setChallengePhase("tasks");
+    setStatus("idle");
+    setTyped("");
+    setHistory([]);
+  }, [user, challengeLevel]);
 
   const setFreeMode = useCallback((newMode) => {
     setAppMode("free");
@@ -584,29 +607,41 @@ export default function TypingTest({ username = "", onLogout }) {
 
         {isChallenge && challengePhase === "select" && (
           <div className="tt-challenge-levels">
-            {LEVELS.map((level, li) => (
-              <div
-                key={level.id}
-                className="tt-challenge-level-card"
-                onClick={() => {
-                  setChallengeLevel(li);
-                  setSavedProgress(null);
-                  setChallengeResults([]);
-                  setChallengeTaskIndex(0);
-                  setChallengePhase("tasks");
-                }}
-              >
-                <div className="tt-challenge-level-id" style={{ color: level.color }}>
-                  level {level.id}
+            {LEVELS.map((level, li) => {
+              const levelRows = allLevelProgress.filter(r => r.level === li);
+              const completed = levelRows.length > 0 && level.tasks.every((task, ti) => {
+                const r = levelRows.find(x => x.task_index === ti);
+                return r && r.passed;
+              });
+              return (
+                <div
+                  key={level.id}
+                  className={"tt-challenge-level-card" + (completed ? " completed" : "")}
+                  onClick={() => {
+                    setChallengeLevel(li);
+                    setSavedProgress(null);
+                    setChallengeResults([]);
+                    setChallengeTaskIndex(0);
+                    setChallengePhase("tasks");
+                  }}
+                >
+                  {completed && (
+                    <span className="tt-challenge-level-badge">
+                      <Check size={14} strokeWidth={3} />
+                    </span>
+                  )}
+                  <div className="tt-challenge-level-id" style={{ color: level.color }}>
+                    level {level.id}
+                  </div>
+                  <div className="tt-challenge-level-name">{level.name}</div>
+                  <div className="tt-challenge-level-desc">{level.desc}</div>
+                  <div className="tt-challenge-level-meta">
+                    <span>{level.tasks.length} tasks</span>
+                    <span>{level.tasks.reduce((s, t) => s + t.duration, 0)}s total</span>
+                  </div>
                 </div>
-                <div className="tt-challenge-level-name">{level.name}</div>
-                <div className="tt-challenge-level-desc">{level.desc}</div>
-                <div className="tt-challenge-level-meta">
-                  <span>{level.tasks.length} tasks</span>
-                  <span>{level.tasks.reduce((s, t) => s + t.duration, 0)}s total</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -665,24 +700,41 @@ export default function TypingTest({ username = "", onLogout }) {
           </div>
         )}
 
+        {isChallenge && challengePhase === "tasks" && challengeLevel !== null && challengeResults.length > 0 && (
+          <>
+            <div className="tt-challenge-tasks-footer">
+              <button className="tt-challenge-retry-level" onClick={() => setConfirmRetry(true)}>
+                <RefreshCw size={15} /> retry level
+              </button>
+            </div>
+            <ChallengeTaskHistory level={LEVELS[challengeLevel]} results={challengeResults} />
+          </>
+        )}
+
+        {confirmRetry && (
+          <div className="tt-confirm-overlay" onClick={() => setConfirmRetry(false)}>
+            <div className="tt-confirm-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="tt-confirm-icon"><RefreshCw size={20} /></div>
+              <div className="tt-confirm-title">Retry level?</div>
+              <div className="tt-confirm-text">
+                This will reset all progress for this level and start again from the first task.
+              </div>
+              <div className="tt-confirm-actions">
+                <button className="tt-btn" onClick={() => setConfirmRetry(false)}>cancel</button>
+                <button className="tt-confirm-retry" onClick={() => { setConfirmRetry(false); handleRetryLevel(); }}>
+                  <RefreshCw size={15} /> retry level
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {isChallenge && challengePhase === "summary" && challengeLevel !== null && (
           <ChallengeSummary
             level={LEVELS[challengeLevel]}
             levelIndex={challengeLevel}
             results={challengeResults}
-            onRestart={() => {
-              if (user) {
-                supabase.from("challenge_progress").delete().eq("user_id", user.id).eq("level", challengeLevel)
-                  .then(({ error }) => { if (error) console.error("Failed to clear progress:", error); });
-              }
-              setSavedProgress(null);
-              setChallengeResults([]);
-              setChallengeTaskIndex(0);
-              setChallengePhase("tasks");
-              setStatus("idle");
-              setTyped("");
-              setHistory([]);
-            }}
+            onRestart={handleRetryLevel}
             onExit={handleExitChallenge}
           />
         )}
@@ -1084,6 +1136,48 @@ function ChallengeTaskResult({ stats, history, duration, target, score, taskLabe
             <RefreshCw size={15} /> retry task
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+function ChallengeTaskHistory({ level, results }) {
+  const completed = results.length;
+  return (
+    <div className="tt-challenge-history">
+      <div className="tt-challenge-history-head">
+        <div className="tt-challenge-history-title">
+          <History size={15} /> task history
+        </div>
+        <div className="tt-challenge-history-sub">
+          {completed} of {level.tasks.length} tasks completed
+        </div>
+      </div>
+      <div className="tt-challenge-summary-table">
+        <div className="tt-challenge-summary-table-header">
+          <span className="tt-challenge-summary-hdr-idx">#</span>
+          <span className="tt-challenge-summary-hdr-label">task</span>
+          <span className="tt-challenge-summary-hdr-stat">wpm</span>
+          <span className="tt-challenge-summary-hdr-stat">acc</span>
+          <span className="tt-challenge-summary-hdr-stat">score</span>
+          <span className="tt-challenge-summary-hdr-stat" style={{width:50,textAlign:"center"}}>status</span>
+        </div>
+        {level.tasks.map((task, ti) => {
+          const result = results.find(r => r.taskIndex === ti);
+          const passed = result && checkPass(result, task.pass);
+          return (
+            <div key={ti} className={"tt-challenge-summary-row" + (result && !passed ? " failed" : "")}>
+              <span className="tt-challenge-summary-row-idx">{ti + 1}</span>
+              <span className="tt-challenge-summary-row-label">{task.label}</span>
+              <span className="tt-challenge-summary-row-stat">{result ? result.wpm : "-"}</span>
+              <span className="tt-challenge-summary-row-stat">{result ? `${result.accuracy}%` : "-"}</span>
+              <span className="tt-challenge-summary-row-stat accent">{result ? result.score : "-"}</span>
+              <span className="tt-challenge-summary-row-stat" style={{width:50,textAlign:"center"}}>
+                {result ? (passed ? <Check size={13} color="var(--success)" /> : <span style={{color:"var(--error)"}}>X</span>) : "-"}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

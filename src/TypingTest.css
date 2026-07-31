@@ -506,6 +506,29 @@
   transform: translateY(-3px);
   box-shadow: 0 8px 24px rgba(0,0,0,0.14);
 }
+.tt-challenge-level-card.completed {
+  background: linear-gradient(135deg, rgba(31,157,95,0.18), rgba(31,157,95,0.06)), var(--surface);
+  border-color: var(--success);
+}
+.tt-challenge-level-card.completed:hover {
+  border-color: var(--success);
+  box-shadow: 0 8px 24px rgba(31,157,95,0.18);
+}
+.tt-challenge-level-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--success);
+  color: #06371f;
+  box-shadow: 0 3px 10px rgba(31,157,95,0.4);
+  animation: fadeInUp 0.4s ease both;
+}
 .tt-challenge-level-card::after {
   content: '';
   position: absolute;
@@ -858,6 +881,132 @@
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.1em;
+}
+
+.tt-challenge-tasks-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 4px 18px;
+  animation: fadeInUp 0.5s ease both;
+}
+.tt-challenge-retry-level {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 12px;
+  padding: 11px 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.2s ease;
+}
+.tt-challenge-retry-level:hover {
+  background: #d97b1a;
+}
+.tt-challenge-retry-level:active {
+  background: #c06a14;
+}
+.tt-challenge-history {
+  margin-bottom: 18px;
+  animation: fadeInUp 0.5s ease both;
+}
+.tt-challenge-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 10px;
+}
+.tt-challenge-history-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tt-challenge-history-title svg {
+  color: var(--accent);
+}
+.tt-challenge-history-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.tt-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--veil);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+  animation: fadeIn 0.2s ease both;
+}
+.tt-confirm-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 32px 30px 26px;
+  max-width: 380px;
+  width: 100%;
+  text-align: center;
+  animation: fadeInUp 0.3s ease both;
+}
+.tt-confirm-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tt-confirm-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.tt-confirm-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-mid);
+  margin-bottom: 24px;
+}
+.tt-confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.tt-confirm-retry {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.2s ease;
+}
+.tt-confirm-retry:hover {
+  background: #d97b1a;
+}
+.tt-confirm-retry:active {
+  background: #c06a14;
 }
 
 .tt-challenge-summary-table {

@@ -12,3 +12,33 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background: #0e1014;
 }
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128,128,128,0.30) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(128,128,128,0.30);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(128,128,128,0.55);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:active {
+  background: var(--accent, rgba(128,128,128,0.65));
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
