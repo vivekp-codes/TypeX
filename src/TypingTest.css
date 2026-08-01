@@ -481,7 +481,9 @@
   .tt-word { padding: 1px 2px; }
   .tt-word-space { width: 3px; }
   .caret { height: 20px; }
-  .tt-challenge-levels { grid-template-columns: 1fr; }
+  .tt-challenge-level-card { padding: 18px 16px; }
+  .tt-challenge-level-name { font-size: 20px; }
+  .tt-challenge-level-meta { flex-wrap: wrap; gap: 10px; }
 }
 
 .tt-challenge-levels {
@@ -490,6 +492,12 @@
   gap: 14px;
   margin-bottom: 26px;
   animation: fadeInUp 0.5s ease both;
+}
+@media (max-width: 900px) {
+  .tt-challenge-levels { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 700px) {
+  .tt-challenge-levels { grid-template-columns: 1fr; gap: 12px; }
 }
 .tt-challenge-level-card {
   background: var(--surface);
