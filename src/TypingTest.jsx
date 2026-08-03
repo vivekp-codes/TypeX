@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut, History } from "lucide-react";
+import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut, History, LogIn } from "lucide-react";
 import { supabase } from "./supabase";
 import { useAuth } from "./AuthContext";
 import "./TypingTest.css";
@@ -58,9 +58,9 @@ const LEVELS = [
     name: "Beginner",
     desc: "Start your typing journey",
     tasks: [
-      { duration: 60, mode: "words", label: "Getting Started", pass: { wpm: 20 } },
-      { duration: 45, mode: "words", label: "Building Speed", pass: { wpm: 25 } },
-      { duration: 30, mode: "paragraph", label: "Real Text", pass: { wpm: 25, accuracy: 80 } },
+      { duration: 60, mode: "words", label: "Getting Started", pass: { wpm: 15 } },
+      { duration: 45, mode: "words", label: "Building Speed", pass: { wpm: 18 } },
+      { duration: 30, mode: "words", label: "Word Flow", pass: { wpm: 20 } },
     ]
   },
   {
@@ -68,10 +68,10 @@ const LEVELS = [
     name: "Intermediate",
     desc: "Push your limits",
     tasks: [
-      { duration: 45, mode: "words", label: "Quick Fingers", pass: { wpm: 35 } },
-      { duration: 30, mode: "paragraph", label: "Steady Rhythm", pass: { wpm: 35, accuracy: 85 } },
-      { duration: 60, mode: "paragraph", label: "Long Haul", pass: { wpm: 40, accuracy: 85 } },
-      { duration: 30, mode: "words", label: "Sprint", pass: { wpm: 45 } },
+      { duration: 45, mode: "words", label: "Quick Fingers", pass: { wpm: 25 } },
+      { duration: 30, mode: "paragraph", label: "Steady Rhythm", pass: { wpm: 25, accuracy: 85 } },
+      { duration: 60, mode: "paragraph", label: "Long Haul", pass: { wpm: 28, accuracy: 85 } },
+      { duration: 30, mode: "words", label: "Sprint", pass: { wpm: 30 } },
     ]
   },
   {
@@ -79,11 +79,11 @@ const LEVELS = [
     name: "Advanced",
     desc: "Master the keyboard",
     tasks: [
-      { duration: 30, mode: "paragraph", label: "Under Pressure", pass: { wpm: 50, accuracy: 90 } },
-      { duration: 60, mode: "words", label: "Accuracy Focus", pass: { accuracy: 95 } },
-      { duration: 120, mode: "paragraph", label: "Endurance", pass: { wpm: 55, accuracy: 90 } },
-      { duration: 60, mode: "paragraph", label: "Precision", pass: { wpm: 60, accuracy: 93 } },
-      { duration: 30, mode: "words", label: "Final Sprint", pass: { wpm: 65 } },
+      { duration: 30, mode: "words", label: "Under Pressure", pass: { wpm: 32 } },
+      { duration: 60, mode: "paragraph", label: "Accuracy Focus", pass: { wpm: 32, accuracy: 88 } },
+      { duration: 45, mode: "paragraph", label: "Precision", pass: { wpm: 35, accuracy: 88 } },
+      { duration: 60, mode: "paragraph", label: "Endurance", pass: { wpm: 38, accuracy: 88 } },
+      { duration: 30, mode: "words", label: "Final Sprint", pass: { wpm: 38 } },
     ]
   }
 ];
@@ -95,6 +95,13 @@ function checkPass(result, pass) {
   if (pass.wpm && wpm < pass.wpm) return false;
   if (pass.accuracy && accuracy < pass.accuracy) return false;
   return true;
+}
+
+function formatGuestTime(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
 function generateWordText(targetWordCount) {
@@ -180,7 +187,7 @@ function useCountUp(target, durationMs = 700, trigger = true) {
   return val;
 }
 
-export default function TypingTest({ username = "", onLogout }) {
+export default function TypingTest({ username = "", onLogout, onOpenLogin, guestRemaining = 300000, isGuest = false }) {
   const { user } = useAuth();
   const [mode, setMode] = useState("words");
   const [duration, setDuration] = useState(30);
@@ -509,7 +516,15 @@ export default function TypingTest({ username = "", onLogout }) {
             </div>
           </div>
           <div className="tt-header-right">
-            {username && (
+            {isGuest ? (
+              <div className="tt-guest-pill">
+                <span className="tt-guest-label">guest</span>
+                <span className={"tt-guest-count" + (guestRemaining <= 60000 ? " low" : "")}>
+                  {formatGuestTime(guestRemaining)}
+                </span>
+                <button className="tt-login-mini" onClick={onOpenLogin}>login</button>
+              </div>
+            ) : username && (
               <div className="tt-user-profile">
                 <div className="tt-user-avatar">{username[0].toUpperCase()}</div>
                 <span className="tt-user-name">{username.toUpperCase()}</span>
@@ -599,13 +614,27 @@ export default function TypingTest({ username = "", onLogout }) {
                 setHistory([]);
                 clearInterval(intervalRef.current);
               }}
+              title={isGuest ? "Login required" : undefined}
             >
               <Trophy size={13} /> challenge
+              {isGuest && <Lock size={11} className="tt-pill-lock" />}
             </button>
           </div>
         </div>
 
         {isChallenge && challengePhase === "select" && (
+          isGuest ? (
+            <div className="tt-challenge-login">
+              <div className="tt-challenge-login-icon"><Lock size={22} /></div>
+              <div className="tt-challenge-login-title">Please login to play challenges</div>
+              <div className="tt-challenge-login-text">
+                Create a free account or sign in to unlock challenges, track levels, and save your progress.
+              </div>
+              <button className="tt-btn primary" onClick={onOpenLogin}>
+                <LogIn size={15} /> login / sign up
+              </button>
+            </div>
+          ) : (
           <div className="tt-challenge-levels">
             {LEVELS.map((level, li) => {
               const levelRows = allLevelProgress.filter(r => r.level === li);
@@ -616,7 +645,7 @@ export default function TypingTest({ username = "", onLogout }) {
               return (
                 <div
                   key={level.id}
-                  className={"tt-challenge-level-card" + (completed ? " completed" : "")}
+                  className={"tt-challenge-level-card" + (completed ? " completed lv" + level.id : "")}
                   onClick={() => {
                     setChallengeLevel(li);
                     setSavedProgress(null);
@@ -643,6 +672,7 @@ export default function TypingTest({ username = "", onLogout }) {
               );
             })}
           </div>
+          )
         )}
 
         {isChallenge && challengePhase === "tasks" && challengeLevel !== null && (
@@ -946,11 +976,6 @@ export default function TypingTest({ username = "", onLogout }) {
           {isChallenge && challengePhase === "playing" && (
             <button className="tt-btn" onClick={resetTest}>
               <RefreshCw size={15} /> restart task
-            </button>
-          )}
-          {isChallenge && challengePhase === "summary" && (
-            <button className="tt-btn" onClick={handleExitChallenge}>
-              <RefreshCw size={15} /> back to free mode
             </button>
           )}
           {!isChallenge && (

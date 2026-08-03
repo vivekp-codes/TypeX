@@ -118,6 +118,49 @@
   transition: border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
 }
 .tt-theme-toggle:hover { color: var(--accent); border-color: var(--accent); transform: translateY(-1px); }
+.tt-guest-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 4px 6px 4px 12px;
+  background: var(--surface);
+}
+.tt-guest-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+}
+.tt-guest-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  min-width: 34px;
+  text-align: center;
+  transition: color 0.3s ease;
+}
+.tt-guest-count.low {
+  color: var(--error);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.tt-login-mini {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: #17130a;
+  background: linear-gradient(155deg, var(--accent), #d48f1a);
+  border: none;
+  border-radius: 14px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.tt-login-mini:hover { transform: translateY(-1px); }
+.tt-pill-lock { opacity: 0.65; }
 
 .tt-config {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
@@ -466,6 +509,7 @@
 @keyframes fadeInDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeInUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 
 @media (prefers-reduced-motion: reduce) {
   .tt-root * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
@@ -493,6 +537,39 @@
   margin-bottom: 26px;
   animation: fadeInUp 0.5s ease both;
 }
+.tt-challenge-login {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 48px 28px;
+  text-align: center;
+  margin-bottom: 26px;
+  animation: fadeInUp 0.5s ease both;
+}
+.tt-challenge-login-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tt-challenge-login-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.tt-challenge-login-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-mid);
+  max-width: 360px;
+  margin: 0 auto 22px;
+}
 @media (max-width: 900px) {
   .tt-challenge-levels { grid-template-columns: repeat(2, 1fr); }
 }
@@ -515,12 +592,28 @@
   box-shadow: 0 8px 24px rgba(0,0,0,0.14);
 }
 .tt-challenge-level-card.completed {
-  background: linear-gradient(135deg, rgba(31,157,95,0.18), rgba(31,157,95,0.06)), var(--surface);
-  border-color: var(--success);
+  background: linear-gradient(135deg, rgba(110,231,183,0.16), rgba(110,231,183,0.05)), var(--surface);
+  border-color: #3fb970;
 }
 .tt-challenge-level-card.completed:hover {
-  border-color: var(--success);
-  box-shadow: 0 8px 24px rgba(31,157,95,0.18);
+  border-color: #3fb970;
+  box-shadow: 0 8px 24px rgba(63,185,112,0.18);
+}
+.tt-challenge-level-card.completed.lv2 {
+  background: linear-gradient(135deg, rgba(59,130,246,0.16), rgba(59,130,246,0.05)), var(--surface);
+  border-color: #3b82f6;
+}
+.tt-challenge-level-card.completed.lv2:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 8px 24px rgba(59,130,246,0.18);
+}
+.tt-challenge-level-card.completed.lv3 {
+  background: linear-gradient(135deg, rgba(239,68,68,0.16), rgba(239,68,68,0.05)), var(--surface);
+  border-color: #ef4444;
+}
+.tt-challenge-level-card.completed.lv3:hover {
+  border-color: #ef4444;
+  box-shadow: 0 8px 24px rgba(239,68,68,0.18);
 }
 .tt-challenge-level-badge {
   position: absolute;
@@ -532,10 +625,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--success);
+  background: #22c55e;
   color: #06371f;
-  box-shadow: 0 3px 10px rgba(31,157,95,0.4);
+  box-shadow: 0 3px 10px rgba(34,197,94,0.4);
   animation: fadeInUp 0.4s ease both;
+}
+.tt-challenge-level-card.completed.lv2 .tt-challenge-level-badge {
+  background: #3b82f6;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(59,130,246,0.4);
+}
+.tt-challenge-level-card.completed.lv3 .tt-challenge-level-badge {
+  background: #ef4444;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(239,68,68,0.4);
 }
 .tt-challenge-level-card::after {
   content: '';
