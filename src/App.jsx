@@ -87,7 +87,6 @@ function App() {
         onLogout={() => supabase.auth.signOut()}
         onOpenLogin={() => {}}
         guestRemaining={GUEST_DURATION}
-        isGuest={false}
       />
     );
   }
@@ -102,7 +101,6 @@ function App() {
           setShowLoginModal(true);
         }}
         guestRemaining={guestRemaining}
-        isGuest
       />
       {showGuestToast && (
         <div className="tt-guest-toast">

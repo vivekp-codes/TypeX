@@ -1184,3 +1184,11 @@
   display: flex;
   gap: 12px;
 }
+
+.tt-stats-loading {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--text-dim);
+  padding: 40px 20px;
+  text-align: center;
+}

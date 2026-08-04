@@ -224,8 +224,19 @@ function LoginModal({ reason, subtitle, dismissible = true, onClose, onSuccess }
                 />
               </div>
             </div>
-            <button className="login-btn" type="submit" disabled={loading}>
-              {loading ? "Creating..." : "Sign up"}
+            <button className={`login-btn ${loading ? "loading" : ""}`} type="submit" disabled={loading}>
+              {loading ? (
+                <span className="login-btn-loader">
+                  <span className="lbl-type">Type</span>
+                  <span className="lbl-x-wrap">
+                    <span className="lbl-x-outline" aria-hidden="true">X</span>
+                    <span className="lbl-x-fill" aria-hidden="true">X</span>
+                    <span className="lbl-x-ripple" aria-hidden="true">X</span>
+                  </span>
+                </span>
+              ) : (
+                "Sign up"
+              )}
             </button>
             <div className="login-error">{error}</div>
             {info && <div className="login-modal-info">{info}</div>}

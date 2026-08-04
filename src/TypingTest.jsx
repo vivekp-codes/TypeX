@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut, History, LogIn } from "lucide-react";
+import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut, History, LogIn, BarChart3 } from "lucide-react";
 import { supabase } from "./supabase";
 import { useAuth } from "./AuthContext";
 import "./TypingTest.css";
+
+const WpmChart = lazy(() => import("./WpmChart"));
+const StatsDashboard = lazy(() => import("./StatsDashboard"));
 
 const WORD_BANK = [
   "the","quick","brown","fox","jumps","over","lazy","dog","time","work","code","type",
@@ -57,6 +59,7 @@ const LEVELS = [
     id: 1,
     name: "Beginner",
     desc: "Start your typing journey",
+    color: "#22c55e",
     tasks: [
       { duration: 60, mode: "words", label: "Getting Started", pass: { wpm: 15 } },
       { duration: 45, mode: "words", label: "Building Speed", pass: { wpm: 18 } },
@@ -67,6 +70,7 @@ const LEVELS = [
     id: 2,
     name: "Intermediate",
     desc: "Push your limits",
+    color: "#3b82f6",
     tasks: [
       { duration: 45, mode: "words", label: "Quick Fingers", pass: { wpm: 25 } },
       { duration: 30, mode: "paragraph", label: "Steady Rhythm", pass: { wpm: 25, accuracy: 85 } },
@@ -78,6 +82,7 @@ const LEVELS = [
     id: 3,
     name: "Advanced",
     desc: "Master the keyboard",
+    color: "#ef4444",
     tasks: [
       { duration: 30, mode: "words", label: "Under Pressure", pass: { wpm: 32 } },
       { duration: 60, mode: "paragraph", label: "Accuracy Focus", pass: { wpm: 32, accuracy: 88 } },
@@ -146,8 +151,13 @@ function calcTaskScore(wpm, accuracy) {
 }
 
 function getGrade(totalScore, levelIndex) {
-  const maxScores = [240, 320, 400];
-  const pct = (totalScore / maxScores[levelIndex]) * 100;
+  const level = LEVELS[levelIndex];
+  const passSum = level.tasks.reduce(
+    (s, t) => s + (t.pass.wpm ?? 30) * (t.pass.accuracy ?? 100) / 100,
+    0
+  );
+  const maxScore = Math.max(1, Math.round(passSum * 2));
+  const pct = (totalScore / maxScore) * 100;
   if (pct >= 85) return { letter: "S", label: "Master", stars: 5 };
   if (pct >= 70) return { letter: "A", label: "Excellent", stars: 4 };
   if (pct >= 55) return { letter: "B", label: "Good", stars: 3 };
@@ -187,8 +197,9 @@ function useCountUp(target, durationMs = 700, trigger = true) {
   return val;
 }
 
-export default function TypingTest({ username = "", onLogout, onOpenLogin, guestRemaining = 300000, isGuest = false }) {
+export default function TypingTest({ username = "", onLogout, onOpenLogin, guestRemaining = 300000 }) {
   const { user } = useAuth();
+  const isGuest = !user;
   const [mode, setMode] = useState("words");
   const [duration, setDuration] = useState(30);
   const [customOpen, setCustomOpen] = useState(false);
@@ -200,7 +211,6 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
   const [challengeTaskIndex, setChallengeTaskIndex] = useState(0);
   const [challengeResults, setChallengeResults] = useState([]);
   const [challengePhase, setChallengePhase] = useState("select");
-  const [savedProgress, setSavedProgress] = useState(null);
   const [allLevelProgress, setAllLevelProgress] = useState([]);
   const [confirmRetry, setConfirmRetry] = useState(false);
 
@@ -223,7 +233,6 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
       .then(({ data, error }) => {
         if (error) console.error("Failed to load progress:", error);
         const progress = data ?? [];
-        setSavedProgress(progress);
         setChallengeResults(progress.map(r => ({
           taskIndex: r.task_index,
           wpm: r.wpm,
@@ -239,7 +248,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
         }
         if (nextTask < tasks.length) setChallengeTaskIndex(nextTask);
       })
-      .catch((err) => { console.error("Failed to load progress:", err); setSavedProgress([]); });
+      .catch((err) => { console.error("Failed to load progress:", err); });
   }, [user, challengePhase, challengeLevel]);
 
   const [target, setTarget] = useState(() => buildText("words", 30));
@@ -253,6 +262,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
   const inputRef = useRef(null);
   const textAreaRef = useRef(null);
   const intervalRef = useRef(null);
+  const resultSavedRef = useRef(false);
 
   const isChallenge = appMode === "challenge";
   const currentTask = isChallenge && challengeLevel !== null && challengeTaskIndex !== null
@@ -275,6 +285,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
     setTimeLeft(effectiveDuration);
     setTarget(buildText(effectiveMode, effectiveDuration));
     startRef.current = null;
+    resultSavedRef.current = false;
     clearInterval(intervalRef.current);
     requestAnimationFrame(() => inputRef.current && inputRef.current.focus());
   }, [effectiveMode, effectiveDuration]);
@@ -326,6 +337,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
     if (status === "idle" && val.length > 0) {
       setStatus("running");
       startRef.current = Date.now();
+      resultSavedRef.current = false;
     }
 
     setTyped(val);
@@ -387,6 +399,23 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
       }).catch(err => console.error("Unexpected save error:", err));
     }
   }, [status, isChallenge, challengePhase, challengeTaskIndex, stats, user, challengeLevel]);
+
+  useEffect(() => {
+    if (status !== "done" || isChallenge || !user || resultSavedRef.current) return;
+    resultSavedRef.current = true;
+    supabase.from("results").insert({
+      user_id: user.id,
+      mode,
+      duration,
+      wpm: stats.netWpm,
+      accuracy: stats.accuracy,
+      raw_wpm: stats.rawWpm,
+      incorrect: stats.incorrect,
+      words_correct: stats.wordsCorrect,
+    }).then(({ error }) => {
+      if (error) console.error("Failed to save result:", error);
+    }).catch(err => console.error("Unexpected save error:", err));
+  }, [status, isChallenge, user, mode, duration, stats]);
 
   const handleRetryTask = useCallback(() => {
     setChallengeResults(prev => prev.filter(r => r.taskIndex !== challengeTaskIndex));
@@ -473,7 +502,6 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
     setChallengeLevel(null);
     setChallengeTaskIndex(0);
     setChallengeResults([]);
-    setSavedProgress(null);
     setStatus("idle");
     setTyped("");
     setHistory([]);
@@ -485,7 +513,6 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
       supabase.from("challenge_progress").delete().eq("user_id", user.id).eq("level", challengeLevel)
         .then(({ error }) => { if (error) console.error("Failed to clear progress:", error); });
     }
-    setSavedProgress(null);
     setChallengeResults([]);
     setChallengeTaskIndex(0);
     setChallengePhase("tasks");
@@ -500,6 +527,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
     setStatus("idle");
     setTyped("");
     setHistory([]);
+    resultSavedRef.current = false;
     clearInterval(intervalRef.current);
   }, []);
 
@@ -619,6 +647,20 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
               <Trophy size={13} /> challenge
               {isGuest && <Lock size={11} className="tt-pill-lock" />}
             </button>
+            <button
+              className={"tt-pill" + (appMode === "stats" ? " mode-active" : "")}
+              onClick={() => {
+                setAppMode("stats");
+                setStatus("idle");
+                setTyped("");
+                setHistory([]);
+                clearInterval(intervalRef.current);
+              }}
+              title={isGuest ? "Login required" : undefined}
+            >
+              <BarChart3 size={13} /> stats
+              {isGuest && <Lock size={11} className="tt-pill-lock" />}
+            </button>
           </div>
         </div>
 
@@ -648,7 +690,6 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
                   className={"tt-challenge-level-card" + (completed ? " completed lv" + level.id : "")}
                   onClick={() => {
                     setChallengeLevel(li);
-                    setSavedProgress(null);
                     setChallengeResults([]);
                     setChallengeTaskIndex(0);
                     setChallengePhase("tasks");
@@ -769,7 +810,26 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
           />
         )}
 
-        {(!isChallenge || challengePhase === "playing") && status !== "done" && (
+        {appMode === "stats" && (
+          isGuest ? (
+            <div className="tt-challenge-login">
+              <div className="tt-challenge-login-icon"><Lock size={22} /></div>
+              <div className="tt-challenge-login-title">Please login to view your stats</div>
+              <div className="tt-challenge-login-text">
+                Create a free account or sign in to track your progress, see your WPM trends, and more.
+              </div>
+              <button className="tt-btn primary" onClick={onOpenLogin}>
+                <LogIn size={15} /> login / sign up
+              </button>
+            </div>
+          ) : (
+            <Suspense fallback={<div className="tt-stats-loading">loading your stats...</div>}>
+              <StatsDashboard user={user} onBack={() => setAppMode("free")} />
+            </Suspense>
+          )
+        )}
+
+        {((!isChallenge && appMode === "free") || (isChallenge && challengePhase === "playing")) && status !== "done" && (
           <>
             {isChallenge && challengePhase === "playing" && currentTask && (
               <div className="tt-challenge-playing-header">
@@ -978,7 +1038,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
               <RefreshCw size={15} /> restart task
             </button>
           )}
-          {!isChallenge && (
+          {!isChallenge && appMode === "free" && (
             <button className="tt-btn" onClick={resetTest}>
               <RefreshCw size={15} /> {status === "done" ? "new test" : "restart"}
             </button>
@@ -993,7 +1053,6 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
 
 function Results({ stats, history, duration, target, onRestart }) {
   const wpmCount = useCountUp(stats.netWpm, 800, true);
-  const chartData = history.length >= 2 ? history : [{ time: 0, wpm: 0 }, { time: Math.max(1, stats.elapsedSec), wpm: stats.netWpm }];
 
   return (
     <div className="tt-results">
@@ -1039,25 +1098,9 @@ function Results({ stats, history, duration, target, onRestart }) {
 
       <div className="tt-chart-card">
         <div className="tt-chart-title"><TrendingUp size={13} /> wpm over time</div>
-        <ResponsiveContainer width="100%" height={180}>
-          <AreaChart data={chartData} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>
-            <defs>
-              <linearGradient id="wpmFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
-            <XAxis dataKey="time" tick={{ fill: "var(--text-dim)", fontSize: 11, fontFamily: "JetBrains Mono" }} axisLine={{ stroke: "var(--border)" }} tickLine={false} unit="s" />
-            <YAxis tick={{ fill: "var(--text-dim)", fontSize: 11, fontFamily: "JetBrains Mono" }} axisLine={false} tickLine={false} width={40} />
-            <Tooltip
-              contentStyle={{ background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 10, fontFamily: "JetBrains Mono", fontSize: 12 }}
-              labelStyle={{ color: "var(--text-mid)" }}
-              itemStyle={{ color: "var(--accent)" }}
-            />
-            <Area type="monotone" dataKey="wpm" stroke="var(--accent)" strokeWidth={2.5} fill="url(#wpmFill)" dot={false} activeDot={{ r: 4, fill: "var(--accent)" }} />
-          </AreaChart>
-        </ResponsiveContainer>
+        <Suspense fallback={<div style={{ height: 180 }} />}>
+          <WpmChart history={history} stats={stats} height={180} gradientId="wpmFill" />
+        </Suspense>
       </div>
     </div>
   );
@@ -1065,7 +1108,6 @@ function Results({ stats, history, duration, target, onRestart }) {
 
 function ChallengeTaskResult({ stats, history, duration, target, score, taskLabel, taskIndex, totalTasks, passCondition, isPassed, onNext, onBack, onRetry }) {
   const wpmCount = useCountUp(stats.netWpm, 800, true);
-  const chartData = history.length >= 2 ? history : [{ time: 0, wpm: 0 }, { time: Math.max(1, stats.elapsedSec), wpm: stats.netWpm }];
 
   const passStr = (passCondition?.wpm ? `${passCondition.wpm} wpm` : "") + (passCondition?.wpm && passCondition?.accuracy ? " & " : "") + (passCondition?.accuracy ? `${passCondition.accuracy}% acc` : "");
 
@@ -1127,25 +1169,9 @@ function ChallengeTaskResult({ stats, history, duration, target, score, taskLabe
 
       <div className="tt-chart-card">
         <div className="tt-chart-title"><TrendingUp size={13} /> wpm over time</div>
-        <ResponsiveContainer width="100%" height={160}>
-          <AreaChart data={chartData} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>
-            <defs>
-              <linearGradient id="wpmFill2" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
-            <XAxis dataKey="time" tick={{ fill: "var(--text-dim)", fontSize: 11, fontFamily: "JetBrains Mono" }} axisLine={{ stroke: "var(--border)" }} tickLine={false} unit="s" />
-            <YAxis tick={{ fill: "var(--text-dim)", fontSize: 11, fontFamily: "JetBrains Mono" }} axisLine={false} tickLine={false} width={40} />
-            <Tooltip
-              contentStyle={{ background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 10, fontFamily: "JetBrains Mono", fontSize: 12 }}
-              labelStyle={{ color: "var(--text-mid)" }}
-              itemStyle={{ color: "var(--accent)" }}
-            />
-            <Area type="monotone" dataKey="wpm" stroke="var(--accent)" strokeWidth={2.5} fill="url(#wpmFill2)" dot={false} activeDot={{ r: 4, fill: "var(--accent)" }} />
-          </AreaChart>
-        </ResponsiveContainer>
+        <Suspense fallback={<div style={{ height: 160 }} />}>
+          <WpmChart history={history} stats={stats} height={160} gradientId="wpmFill2" />
+        </Suspense>
       </div>
 
       <div className="tt-challenge-task-result-actions">
