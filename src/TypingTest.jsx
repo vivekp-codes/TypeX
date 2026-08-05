@@ -552,10 +552,14 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
                 </span>
                 <button className="tt-login-mini" onClick={onOpenLogin}>login</button>
               </div>
-            ) : username && (
+            ) : (
               <div className="tt-user-profile">
-                <div className="tt-user-avatar">{username[0].toUpperCase()}</div>
-                <span className="tt-user-name">{username.toUpperCase()}</span>
+                <div className="tt-user-avatar">{username ? username[0].toUpperCase() : "\u2026"}</div>
+                {username ? (
+                  <span className="tt-user-name">{username.toUpperCase()}</span>
+                ) : (
+                  <span className="tt-user-name tt-user-name-loading">loading</span>
+                )}
                 <button
                   className="tt-logout-btn"
                   onClick={() => { supabase.auth.signOut(); onLogout?.(); }}

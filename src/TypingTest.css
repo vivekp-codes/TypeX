@@ -110,6 +110,15 @@
   color: var(--text);
   letter-spacing: 0.06em;
 }
+.tt-user-name-loading {
+  color: var(--text-dim);
+  font-size: 10px;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
 .tt-theme-toggle {
   width: 36px; height: 36px; border-radius: 10px;
   background: var(--surface); border: 1px solid var(--border);
@@ -167,7 +176,7 @@
   margin-bottom: 26px;
   animation: fadeInDown 0.6s ease 0.05s both;
 }
-.tt-pillgroup { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 2px; }
+.tt-pillgroup { display: flex; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 2px; }
 .tt-pill {
   font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500;
   padding: 7px 13px; border-radius: 9px; color: var(--text-mid);
@@ -528,6 +537,12 @@
   .tt-challenge-level-card { padding: 18px 16px; }
   .tt-challenge-level-name { font-size: 20px; }
   .tt-challenge-level-meta { flex-wrap: wrap; gap: 10px; }
+  .tt-config { gap: 10px; }
+  .tt-pillgroup { flex: 1 1 100%; gap: 3px; }
+  .tt-pill { flex: 1 1 0%; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 11px; white-space: nowrap; }
+  .tt-custom-input { width: 50px; font-size: 12px; padding: 5px 6px; }
+  .tt-header { flex-wrap: wrap; gap: 12px; }
+  .tt-header-right { gap: 10px; }
 }
 
 .tt-challenge-levels {

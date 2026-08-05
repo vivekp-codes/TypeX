@@ -20,12 +20,39 @@ function App() {
 
   useEffect(() => {
     if (!user) { setUsername(""); return; }
-    supabase
-      .from("profiles")
-      .select("username")
-      .eq("id", user.id)
-      .single()
-      .then(({ data }) => setUsername(data?.username || "User"));
+    let cancelled = false;
+    let attempts = 0;
+
+    const loadUsername = () => {
+      supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", user.id)
+        .single()
+        .then(({ data }) => {
+          if (cancelled) return;
+          if (data?.username) {
+            setUsername(data.username);
+          } else if (attempts < 8) {
+            attempts += 1;
+            setTimeout(loadUsername, 500);
+          } else {
+            setUsername("");
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (attempts < 8) {
+            attempts += 1;
+            setTimeout(loadUsername, 500);
+          } else {
+            setUsername("");
+          }
+        });
+    };
+
+    loadUsername();
+    return () => { cancelled = true; };
   }, [user]);
 
   useEffect(() => {
