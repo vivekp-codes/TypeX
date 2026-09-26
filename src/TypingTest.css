@@ -1,21 +1,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
+/*
+  The colour tokens (--bg, --surface, --accent, ...) and the z-index scale now
+  live on :root in index.css. They used to be declared here, scoped to
+  .tt-root, which left every overlay rendered outside this tree -- the login
+  modal, the logout popover, the backend status panel -- with undefined custom
+  properties and therefore a transparent background. Do not re-scope them here.
+*/
 .tt-root {
-  --bg: #0e1014;
-  --surface: #15181e;
-  --surface-2: #1b1f27;
-  --border: #262b35;
-  --text: #e9e7e1;
-  --text-dim: #676c78;
-  --text-mid: #9299a6;
-  --accent: #f0a839;
-  --accent-soft: rgba(240,168,57,0.14);
-  --accent-2: #4fd1c5;
-  --success: #6ee7b7;
-  --error: #fb7185;
-  --error-soft: rgba(251,113,133,0.16);
-  --veil: rgba(14,16,20,0.72);
-  --glow: rgba(240,168,57,0.10);
   font-family: 'Inter', sans-serif;
   background: var(--bg);
   color: var(--text);
@@ -28,23 +20,6 @@
 }
 .tt-root *, .tt-root *::before, .tt-root *::after { box-sizing: border-box; }
 
-.tt-root.light {
-  --bg: #f7f5f0;
-  --surface: #ffffff;
-  --surface-2: #f0ede4;
-  --border: #e2ddd0;
-  --text: #211f1b;
-  --text-dim: #9c968a;
-  --text-mid: #665f53;
-  --accent: #c17817;
-  --accent-soft: rgba(193,120,23,0.12);
-  --accent-2: #0e8c80;
-  --success: #1f9d5f;
-  --error: #d6335a;
-  --error-soft: rgba(214,51,90,0.10);
-  --veil: rgba(255,255,255,0.78);
-  --glow: rgba(193,120,23,0.08);
-}
 .tt-root.light .tt-logo-mark { box-shadow: 0 4px 14px rgba(193,120,23,0.22); }
 .tt-root.light .keycap { box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset, 0 6px 14px rgba(30,25,15,0.06); }
 
@@ -58,7 +33,11 @@
   filter: blur(10px);
 }
 
-.tt-shell { max-width: 900px; margin: 0 auto; position: relative; z-index: 1; }
+/* No z-index here on purpose. See the stacking-scale note in index.css: a
+   z-index on a positioned ancestor creates a stacking context and traps every
+   nested overlay inside it, which is what put the retry dialog and the logout
+   popover behind the header. */
+.tt-shell { max-width: 900px; margin: 0 auto; position: relative; }
 
 .tt-header {
   display: flex; align-items: center; justify-content: space-between;
@@ -78,6 +57,7 @@
 
 .tt-header-right { display: flex; align-items: center; gap: 14px; }
 .tt-user-profile {
+  position: relative;
   display: flex; align-items: center; gap: 6px;
   border: 1px solid var(--border);
   border-radius: 20px;
@@ -384,7 +364,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2;
+  z-index: var(--z-veil);
   animation: fadeIn 0.3s ease;
 }
 .tt-focus-veil-inner {
@@ -468,6 +448,22 @@
   color: var(--text-mid);
 }
 
+.tt-save-warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--error);
+  background: var(--error-soft);
+  border: 1px solid var(--error);
+  border-radius: 10px;
+  padding: 11px 14px;
+  margin-bottom: 18px;
+  animation: fadeInDown 0.35s ease both;
+}
+.tt-save-warning svg { flex-shrink: 0; }
+
 .tt-results { animation: fadeInUp 0.5s ease both; }
 .tt-hero-stat {
   display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap;
@@ -479,9 +475,9 @@
   content: ''; position: absolute; top: -60%; right: -10%; width: 320px; height: 320px;
   background: radial-gradient(circle, rgba(240,168,57,0.10), transparent 70%);
 }
-.tt-hero-num { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 76px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
+.tt-hero-num { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 76px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; position: relative; z-index: var(--z-base); }
 .tt-hero-label { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text-mid); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
-.tt-hero-sub { display: flex; gap: 26px; flex-wrap: wrap; position: relative; z-index: 1; }
+.tt-hero-sub { display: flex; gap: 26px; flex-wrap: wrap; position: relative; z-index: var(--z-base); }
 .tt-hero-sub-item { display: flex; flex-direction: column; gap: 2px; }
 .tt-hero-sub-val { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 22px; color: var(--text); }
 .tt-hero-sub-label { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; }
@@ -1071,7 +1067,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
+  /* Portalled to <body>. Sits at the modal layer, matching the login dialog. */
+  z-index: var(--z-modal);
   padding: 20px;
   animation: fadeIn 0.2s ease both;
 }

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { Keyboard, Zap, Target, RefreshCw, Clock, Type, FileText, TrendingUp, Sun, Moon, ChevronRight, Star, Trophy, ArrowLeft, Check, Lock, LogOut, History, LogIn, BarChart3 } from "lucide-react";
-import { supabase } from "./supabase";
+import { neon, isBackendUnavailable } from "./neon";
 import { useAuth } from "./AuthContext";
 import "./TypingTest.css";
 
@@ -207,16 +208,25 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
   const [theme, setTheme] = useState("dark");
   const [appMode, setAppMode] = useState("free");
 
+  // The palette is declared on :root (see index.css), so the class has to live
+  // on <html> for overlays rendered outside this component -- the login modal,
+  // the logout popover, the backend status panel -- to pick up the same colours.
+  // Toggling it only on .tt-root left them on the dark palette in light mode.
+  useEffect(() => {
+    document.documentElement.classList.toggle("light", theme === "light");
+  }, [theme]);
+
   const [challengeLevel, setChallengeLevel] = useState(null);
   const [challengeTaskIndex, setChallengeTaskIndex] = useState(0);
   const [challengeResults, setChallengeResults] = useState([]);
   const [challengePhase, setChallengePhase] = useState("select");
   const [allLevelProgress, setAllLevelProgress] = useState([]);
   const [confirmRetry, setConfirmRetry] = useState(false);
+  const [saveIssue, setSaveIssue] = useState(null);
 
   useEffect(() => {
     if (!user || appMode !== "challenge" || challengePhase !== "select") return;
-    supabase.from("challenge_progress").select("*").eq("user_id", user.id)
+    neon.from("challenge_progress").select("*").eq("user_id", user.id)
       .then(({ data, error }) => {
         if (error) console.error("Failed to load level progress:", error);
         else setAllLevelProgress(data ?? []);
@@ -225,7 +235,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
 
   useEffect(() => {
     if (!user || challengePhase !== "tasks" || challengeLevel === null) return;
-    supabase
+    neon
       .from("challenge_progress")
       .select("*")
       .eq("user_id", user.id)
@@ -286,6 +296,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
     setTarget(buildText(effectiveMode, effectiveDuration));
     startRef.current = null;
     resultSavedRef.current = false;
+    setSaveIssue(null);
     clearInterval(intervalRef.current);
     requestAnimationFrame(() => inputRef.current && inputRef.current.focus());
   }, [effectiveMode, effectiveDuration]);
@@ -386,7 +397,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
       }];
     });
     if (user) {
-      supabase.from("challenge_progress").upsert({
+      neon.from("challenge_progress").upsert({
         user_id: user.id,
         level: challengeLevel,
         task_index: challengeTaskIndex,
@@ -403,7 +414,8 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
   useEffect(() => {
     if (status !== "done" || isChallenge || !user || resultSavedRef.current) return;
     resultSavedRef.current = true;
-    supabase.from("results").insert({
+    setSaveIssue(null);
+    neon.from("results").insert({
       user_id: user.id,
       mode,
       duration,
@@ -413,8 +425,21 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
       incorrect: stats.incorrect,
       words_correct: stats.wordsCorrect,
     }).then(({ error }) => {
-      if (error) console.error("Failed to save result:", error);
-    }).catch(err => console.error("Unexpected save error:", err));
+      if (!error) return;
+      console.error("Failed to save result:", error);
+      setSaveIssue(
+        isBackendUnavailable(error)
+          ? "Couldn't reach the server, so this test was not saved to your stats. Your score below is still accurate."
+          : "This test could not be saved to your stats."
+      );
+    }).catch(err => {
+      console.error("Unexpected save error:", err);
+      setSaveIssue(
+        isBackendUnavailable(err)
+          ? "Couldn't reach the server, so this test was not saved to your stats. Your score below is still accurate."
+          : "This test could not be saved to your stats."
+      );
+    });
   }, [status, isChallenge, user, mode, duration, stats]);
 
   const handleRetryTask = useCallback(() => {
@@ -493,7 +518,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
         score: r.score ?? Math.round(r.wpm * (r.accuracy / 100)),
         passed: checkPass(r, tasks[r.taskIndex]?.pass ?? {}),
       }));
-      supabase.from("challenge_progress").upsert(rows, { onConflict: "user_id,level,task_index" })
+      neon.from("challenge_progress").upsert(rows, { onConflict: "user_id,level,task_index" })
         .then(({ error }) => { if (error) console.error("Failed to save progress:", error); })
         .catch(err => console.error("Unexpected save error:", err));
     }
@@ -510,7 +535,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
 
   const handleRetryLevel = useCallback(() => {
     if (user) {
-      supabase.from("challenge_progress").delete().eq("user_id", user.id).eq("level", challengeLevel)
+      neon.from("challenge_progress").delete().eq("user_id", user.id).eq("level", challengeLevel)
         .then(({ error }) => { if (error) console.error("Failed to clear progress:", error); });
     }
     setChallengeResults([]);
@@ -562,7 +587,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
                 )}
                 <button
                   className="tt-logout-btn"
-                  onClick={() => { supabase.auth.signOut(); onLogout?.(); }}
+                  onClick={() => onLogout?.()}
                   title="Sign out"
                   aria-label="Sign out"
                 >
@@ -786,23 +811,29 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
           </>
         )}
 
-        {confirmRetry && (
-          <div className="tt-confirm-overlay" onClick={() => setConfirmRetry(false)}>
-            <div className="tt-confirm-modal" onClick={(e) => e.stopPropagation()}>
-              <div className="tt-confirm-icon"><RefreshCw size={20} /></div>
-              <div className="tt-confirm-title">Retry level?</div>
-              <div className="tt-confirm-text">
-                This will reset all progress for this level and start again from the first task.
+        {confirmRetry &&
+          // Portalled to <body> so the dialog is a direct child of the root. Any
+          // ancestor with a z-index, transform, or backdrop-filter would
+          // otherwise create a stacking context and trap this overlay inside
+          // it, letting page content and the header paint over the dialog.
+          createPortal(
+            <div className="tt-confirm-overlay" onClick={() => setConfirmRetry(false)}>
+              <div className="tt-confirm-modal" onClick={(e) => e.stopPropagation()}>
+                <div className="tt-confirm-icon"><RefreshCw size={20} /></div>
+                <div className="tt-confirm-title">Retry level?</div>
+                <div className="tt-confirm-text">
+                  This will reset all progress for this level and start again from the first task.
+                </div>
+                <div className="tt-confirm-actions">
+                  <button className="tt-btn" onClick={() => setConfirmRetry(false)}>cancel</button>
+                  <button className="tt-confirm-retry" onClick={() => { setConfirmRetry(false); handleRetryLevel(); }}>
+                    <RefreshCw size={15} /> retry level
+                  </button>
+                </div>
               </div>
-              <div className="tt-confirm-actions">
-                <button className="tt-btn" onClick={() => setConfirmRetry(false)}>cancel</button>
-                <button className="tt-confirm-retry" onClick={() => { setConfirmRetry(false); handleRetryLevel(); }}>
-                  <RefreshCw size={15} /> retry level
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+            </div>,
+            document.body
+          )}
 
         {isChallenge && challengePhase === "summary" && challengeLevel !== null && (
           <ChallengeSummary
@@ -1033,7 +1064,7 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
                 onBack={handleChallengeBack}
                 onRetry={handleRetryTask}
               />
-            : <Results stats={stats} history={history} duration={effectiveDuration} target={target} onRestart={resetTest} />
+            : <Results stats={stats} history={history} duration={effectiveDuration} target={target} onRestart={resetTest} saveIssue={saveIssue} />
         )}
 
         <div style={{ marginTop: 26 }}>
@@ -1049,17 +1080,22 @@ export default function TypingTest({ username = "", onLogout, onOpenLogin, guest
           )}
         </div>
 
-        <div className="tt-footer-note">built for focus — no distractions, just keys and time</div>
+        <div className="tt-footer-note">built for focus â€” no distractions, just keys and time</div>
       </div>
     </div>
   );
 }
 
-function Results({ stats, history, duration, target, onRestart }) {
+function Results({ stats, history, duration, target, onRestart, saveIssue }) {
   const wpmCount = useCountUp(stats.netWpm, 800, true);
 
   return (
     <div className="tt-results">
+      {saveIssue && (
+        <div className="tt-save-warning" role="status">
+          <Zap size={15} /> {saveIssue}
+        </div>
+      )}
       <div className="tt-hero-stat">
         <div>
           <div className="tt-hero-label">net speed</div>
@@ -1127,7 +1163,7 @@ function ChallengeTaskResult({ stats, history, duration, target, score, taskLabe
 
       {!isPassed && passCondition && (
         <div className="tt-challenge-task-result-pass">
-          need {passStr} — you got {stats.netWpm} wpm & {stats.accuracy}% acc
+          need {passStr} â€” you got {stats.netWpm} wpm & {stats.accuracy}% acc
         </div>
       )}
 

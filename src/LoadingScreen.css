@@ -23,7 +23,7 @@
   align-items: center;
   justify-content: center;
   background: #0e1014;
-  z-index: 9999;
+  z-index: var(--z-loader);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   transition: opacity 0.7s ease, backdrop-filter 0.7s ease, -webkit-backdrop-filter 0.7s ease;

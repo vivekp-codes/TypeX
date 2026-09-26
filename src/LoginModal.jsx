@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Keyboard, X } from "lucide-react";
-import { supabase } from "./supabase";
+import { neon, authErrorMessage, withRetry, MIN_PASSWORD_LENGTH } from "./neon";
 import "./LoginPage.css";
 import "./LoginModal.css";
 
@@ -28,25 +29,30 @@ function LoginModal({ reason, subtitle, dismissible = true, onClose, onSuccess }
       return;
     }
     setLoading(true);
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    let signInError = null;
+    try {
+      // withRetry rides out a scale-to-zero wake, which otherwise surfaces as
+      // ERR_TIMED_OUT because the browser gives up before Neon resumes.
+      const result = await withRetry(() =>
+        neon.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+      );
+      signInError = result?.error ?? null;
+    } catch (err) {
+      // A thrown error would otherwise leave the button stuck on the loader.
+      console.error("Sign-in request failed:", err);
+      signInError = err;
+    }
     if (signInError) {
-      const msg = signInError.message.toLowerCase();
-      if (msg.includes("invalid login credentials")) {
-        setError("The email or password you entered is incorrect.");
-      } else if (msg.includes("email not confirmed")) {
-        setError("Please verify your email before signing in.");
-      } else if (msg.includes("rate limit")) {
-        setError("Too many attempts. Please wait a moment and try again.");
-      } else {
-        setError("Something went wrong. Please try again.");
-      }
+      setError(authErrorMessage(signInError, "Something went wrong. Please try again."));
       setLoading(false);
       return;
     }
-    setTimeout(() => { setLoading(false); onSuccess?.(); }, 1500);
+    // Let the auth state settle before dismissing, so the header updates in the
+    // same paint as the modal closing rather than a frame later.
+    setTimeout(() => { setLoading(false); onSuccess?.(); }, 600);
   }
 
   async function handleSignup(e) {
@@ -64,38 +70,53 @@ function LoginModal({ reason, subtitle, dismissible = true, onClose, onSuccess }
       setError("Passwords do not match. Please enter the same password in both fields.");
       return;
     }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters for security.");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters for security.`);
       return;
     }
     setLoading(true);
     const name = username.trim();
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-    });
+    let signUpError = null;
+    try {
+      // The display name goes on the auth record itself, so there is no separate
+      // profiles row to create and nothing to wait for.
+      //
+      // Safe to retry: a timed-out attempt may still have created the account,
+      // in which case the retry returns "already exists", which
+      // authErrorMessage already turns into "try signing in instead".
+      const result = await withRetry(() =>
+        neon.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { name } },
+        })
+      );
+      signUpError = result?.error ?? null;
+    } catch (err) {
+      console.error("Sign-up request failed:", err);
+      signUpError = err;
+    }
     if (signUpError) {
-      const msg = signUpError.message.toLowerCase();
-      if (msg.includes("already registered")) {
-        setError("An account with this email already exists. Try signing in instead.");
-      } else if (msg.includes("weak password") || msg.includes("password")) {
-        setError("Password is too weak. Use at least 6 characters with a mix of letters and numbers.");
-      } else if (msg.includes("rate limit")) {
-        setError("Too many attempts. Please wait a moment and try again.");
-      } else {
-        setError("Something went wrong. Please try again.");
-      }
+      setError(authErrorMessage(signUpError, "Something went wrong. Please try again."));
       setLoading(false);
       return;
     }
-    if (data.user) {
-      await supabase.from("profiles").upsert({ id: data.user.id, username: name });
-    }
     setLoading(false);
-    if (data.session) {
-      setTimeout(() => onSuccess?.(), 500);
+    // Do not infer "logged in" from the signUp response shape. Ask the auth
+    // service for the session directly, so a missing or differently-shaped
+    // session object can never leave the app stranded on the guest view.
+    let session = null;
+    try {
+      const { data: sessionData } = await withRetry(() => neon.auth.getSession());
+      session = sessionData?.session ?? null;
+    } catch (err) {
+      console.error("Could not verify session after sign-up:", err);
+    }
+
+    if (session) {
+      onSuccess?.();
     } else {
-      setInfo("Account created! A verification email has been sent. Check your inbox, then log in.");
+      setInfo("Account created, but the server did not start a session. Try logging in now.");
       setView("login");
     }
   }
@@ -106,7 +127,7 @@ function LoginModal({ reason, subtitle, dismissible = true, onClose, onSuccess }
     setView(next);
   }
 
-  return (
+  return createPortal(
     <div className="login-modal-overlay" onClick={dismissible ? onClose : undefined}>
       <div className="login-modal" onClick={(e) => e.stopPropagation()}>
         {dismissible && (
@@ -251,7 +272,8 @@ function LoginModal({ reason, subtitle, dismissible = true, onClose, onSuccess }
           <button className="login-modal-ghost" onClick={onClose}>continue as guest</button>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

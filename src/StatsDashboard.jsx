@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { ArrowLeft, BarChart3, Clock, Target, TrendingUp, Trophy, Zap } from "lucide-react";
-import { supabase } from "./supabase";
+import { ArrowLeft, BarChart3, Clock, RefreshCw, Target, TrendingUp, Trophy, Zap } from "lucide-react";
+import { neon, isBackendUnavailable } from "./neon";
 import "./StatsDashboard.css";
 
 function fmtDuration(sec) {
@@ -21,11 +21,13 @@ function fmtTime(iso) {
 function StatsDashboard({ user, onBack }) {
   const [results, setResults] = useState(null);
   const [error, setError] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
 
   const load = useCallback(() => {
     setResults(null);
     setError(false);
-    supabase
+    setUnavailable(false);
+    neon
       .from("results")
       .select("*")
       .eq("user_id", user.id)
@@ -33,7 +35,10 @@ function StatsDashboard({ user, onBack }) {
       .then(({ data, error }) => {
         if (error) {
           console.error("Failed to load stats:", error);
-          setError(true);
+          // Distinguish "the server is asleep" from "your query was rejected" --
+          // a cold start or outage should not read as a broken account.
+          if (isBackendUnavailable(error)) setUnavailable(true);
+          else setError(true);
         } else {
           setResults(data ?? []);
         }
@@ -41,6 +46,28 @@ function StatsDashboard({ user, onBack }) {
   }, [user.id]);
 
   useEffect(load, [load]);
+
+  if (unavailable) {
+    return (
+      <div className="sd-root">
+        <div className="sd-header">
+          <div className="sd-title"><BarChart3 size={18} /> your stats</div>
+          <button className="tt-btn" onClick={onBack}><ArrowLeft size={15} /> free mode</button>
+        </div>
+        <div className="sd-empty">
+          <RefreshCw size={42} className="sd-empty-icon" />
+          <div className="sd-empty-title">Server waking up</div>
+          <div className="sd-empty-text">
+            The database is starting up and briefly refused the request. Your saved results are
+            safe. Try again in a few seconds.
+          </div>
+          <button className="tt-btn primary" onClick={load}>
+            <RefreshCw size={15} /> retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const stats = useMemo(() => {
     if (!results || results.length === 0) return null;

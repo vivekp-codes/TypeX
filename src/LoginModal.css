@@ -1,12 +1,15 @@
 .login-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 12, 16, 0.72);
+  background: var(--veil);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 200;
+  /* Portalled to <body>, so this competes only with other root-level layers.
+     --z-modal is the dialog layer: above the guest toast and the logout
+     popover, below only the loading screen and the debug panel. */
+  z-index: var(--z-modal);
   padding: 20px;
   animation: loginFadeIn 0.25s ease both;
 }

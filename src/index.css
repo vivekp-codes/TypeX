@@ -3,6 +3,78 @@
   padding: 0;
 }
 
+/*
+  Theme tokens live on :root, not on .tt-root.
+
+  App-level overlays (LoginModal, the logout popover, BackendStatus) are
+  rendered as siblings of the TypingTest tree in App.jsx, so they sit OUTSIDE
+  .tt-root. When these variables were scoped to .tt-root they were undefined for
+  those elements, and an undefined var() invalidates the whole declaration --
+  which left the modal backdrop and card background transparent and let the page
+  text show straight through the dialog.
+
+  The theme is toggled by putting a `light` class on <html> (see the effect in
+  TypingTest.jsx) so every overlay follows the same palette.
+*/
+:root {
+  --bg: #0e1014;
+  --surface: #15181e;
+  --surface-2: #1b1f27;
+  --border: #262b35;
+  --text: #e9e7e1;
+  --text-dim: #676c78;
+  --text-mid: #9299a6;
+  --accent: #f0a839;
+  --accent-soft: rgba(240,168,57,0.14);
+  --accent-2: #4fd1c5;
+  --success: #6ee7b7;
+  --error: #fb7185;
+  --error-soft: rgba(251,113,133,0.16);
+  --veil: rgba(14,16,20,0.72);
+  --glow: rgba(240,168,57,0.10);
+
+  /*
+    Stacking scale. Every overlay reads its layer from here so the order is
+    explicit rather than scattered magic numbers.
+
+    Modals are portalled to <body> (see LoginModal.jsx and the retry dialog in
+    TypingTest.jsx) so they are direct children of the root and no page element
+    can trap them in a stacking context. The scale below is the second line of
+    defence, and the reason --z-modal sits above --z-toast is that an open
+    dialog must never be covered by a toast.
+
+    The important rule: `.tt-shell` must NOT have a z-index. It is
+    `position: relative` and holds the decorative background glow, but giving it
+    a z-index creates a stacking context that traps every nested overlay inside
+    it.
+  */
+  --z-base: 1;
+  --z-veil: 20;
+  --z-sticky: 100;
+  --z-toast: 300;
+  --z-modal: 500;
+  --z-loader: 700;
+  --z-devtools: 800;
+}
+
+:root.light {
+  --bg: #f7f5f0;
+  --surface: #ffffff;
+  --surface-2: #f0ede4;
+  --border: #e2ddd0;
+  --text: #211f1b;
+  --text-dim: #9c968a;
+  --text-mid: #665f53;
+  --accent: #c17817;
+  --accent-soft: rgba(193,120,23,0.12);
+  --accent-2: #0e8c80;
+  --success: #1f9d5f;
+  --error: #d6335a;
+  --error-soft: rgba(214,51,90,0.10);
+  --veil: rgba(255,255,255,0.78);
+  --glow: rgba(193,120,23,0.08);
+}
+
 html, body, #root {
   height: 100%;
 }
@@ -48,7 +120,9 @@ body {
   bottom: 22px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 150;
+  /* Above the modal scrims on purpose: the toast carries a login call to
+     action and must not be hidden by a dialog opening over it. */
+  z-index: var(--z-toast);
   display: flex;
   align-items: center;
   gap: 14px;
